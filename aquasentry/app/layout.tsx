@@ -5,8 +5,9 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "AquaSentry — AI Water Intelligence Platform",
-  description: "AI-powered Water Intelligence & Infrastructure Optimisation | MANTHAN 2.0",
+  title: "AquaSentry — Hyderabad HMWSSB Water Intelligence & SCADA Digital Twin",
+  description:
+    "AquaSentry — Hyderabad HMWSSB Water Intelligence & SCADA Digital Twin for Non-Revenue Water (NRW) reduction, FAVAD hydraulic optimization, and Isolation Forest leak detection across the 12,304 km metro network.",
 };
 
 export default function RootLayout({
@@ -16,7 +17,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className={inter.className}>{children}</body>
+      <body className={`${inter.className} antialiased bg-[#020b18] text-[#e8f4fd]`}>{children}</body>
     </html>
   );
 }

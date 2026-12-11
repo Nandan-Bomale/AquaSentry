@@ -1,5 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { Activity, AlertTriangle, Radio, ShieldCheck, Volume2, Headphones } from 'lucide-react';
+
+type DefectType = 'none' | 'pinhole' | 'crack' | 'joint';
 
 interface PipeModel {
   id: string;
@@ -10,87 +13,93 @@ interface PipeModel {
   ageYears: number;
   basePressureBar: number;
   flowMps: number;
-  defaultDefect: 'none' | 'pinhole' | 'crack' | 'joint';
+  defaultDefect: DefectType;
   zone: string;
 }
 
 const PIPE_OPTIONS: PipeModel[] = [
   {
-    id: 'P-103',
-    name: 'Jayanagar Trunk Main (Segment P-103)',
-    material: 'Asbestos Cement (AC)',
-    diameterMm: 200,
-    nominalThicknessMm: 14.5,
-    ageYears: 58,
-    basePressureBar: 2.1,
-    flowMps: 1.45,
+    id: 'P-101',
+    name: 'Osmansagar–Asifnagar–Charminar Heritage Conduit',
+    material: 'Cast Iron / Masonry',
+    diameterMm: 600,
+    nominalThicknessMm: 22.0,
+    ageYears: 62,
+    basePressureBar: 2.6,
+    flowMps: 1.65,
     defaultDefect: 'crack',
-    zone: 'Zone 3 (Jayanagar)',
+    zone: 'Charminar / Asifnagar',
+  },
+  {
+    id: 'P-102',
+    name: 'Manjeera West Feeder – HITEC to Kukatpally',
+    material: 'Pit Cast Iron',
+    diameterMm: 500,
+    nominalThicknessMm: 18.5,
+    ageYears: 48,
+    basePressureBar: 2.3,
+    flowMps: 1.45,
+    defaultDefect: 'pinhole',
+    zone: 'Kukatpally & Moosapet',
+  },
+  {
+    id: 'P-103',
+    name: 'Himayatsagar–Rajendranagar South Trunk',
+    material: 'Asbestos Cement (AC)',
+    diameterMm: 450,
+    nominalThicknessMm: 16.0,
+    ageYears: 54,
+    basePressureBar: 2.1,
+    flowMps: 1.32,
+    defaultDefect: 'joint',
+    zone: 'Charminar South',
   },
   {
     id: 'P-104',
-    name: 'Rajajinagar Feed Line (Segment P-104)',
-    material: 'Pit Cast Iron (CI)',
-    diameterMm: 150,
-    nominalThicknessMm: 12.0,
-    ageYears: 35,
-    basePressureBar: 1.9,
-    flowMps: 1.15,
-    defaultDefect: 'pinhole',
-    zone: 'Zone 7 (Rajajinagar)',
-  },
-  {
-    id: 'P-101',
-    name: 'Koramangala-Whitefield Interlink (P-101)',
-    material: 'Grey Cast Iron',
-    diameterMm: 300,
-    nominalThicknessMm: 16.0,
-    ageYears: 42,
-    basePressureBar: 2.8,
-    flowMps: 1.82,
-    defaultDefect: 'joint',
-    zone: 'Zone 1 (Koramangala)',
-  },
-  {
-    id: 'P-105',
-    name: 'Hebbal Distribution Feeder (P-105)',
-    material: 'Ductile Iron (DI)',
-    diameterMm: 350,
-    nominalThicknessMm: 13.5,
-    ageYears: 15,
-    basePressureBar: 3.4,
-    flowMps: 2.1,
+    name: 'Shamirpet Godavari Bulk Trunk',
+    material: 'Mild Steel / Epoxy',
+    diameterMm: 1200,
+    nominalThicknessMm: 16.5,
+    ageYears: 11,
+    basePressureBar: 3.8,
+    flowMps: 2.35,
     defaultDefect: 'none',
-    zone: 'Zone 5 (Hebbal)',
+    zone: 'Secunderabad North',
   },
 ];
+
+interface WindowWithWebkitAudio extends Window {
+  webkitAudioContext?: typeof AudioContext;
+}
 
 export default function DigitalTwinPage() {
   const [selectedPipe, setSelectedPipe] = useState<PipeModel>(PIPE_OPTIONS[0]);
   const [pressure, setPressure] = useState<number>(PIPE_OPTIONS[0].basePressureBar);
   const [flowVelocity, setFlowVelocity] = useState<number>(PIPE_OPTIONS[0].flowMps);
-  const [defectType, setDefectType] = useState<'none' | 'pinhole' | 'crack' | 'joint'>(PIPE_OPTIONS[0].defaultDefect);
-  const [corrosionPct, setCorrosionPct] = useState<number>(55);
+  const [defectType, setDefectType] = useState<DefectType>(PIPE_OPTIONS[0].defaultDefect);
+  const [corrosionPct, setCorrosionPct] = useState<number>(68);
   const [audioListening, setAudioListening] = useState<boolean>(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fftCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
-  const audioSourceRef = useRef<{ osc: OscillatorNode; gain: GainNode } | null>(null);
+  const audioSourceRef = useRef<{ source: AudioBufferSourceNode; gain: GainNode } | null>(null);
 
   // Update parameters when selected pipe changes
   useEffect(() => {
     setPressure(selectedPipe.basePressureBar);
     setFlowVelocity(selectedPipe.flowMps);
     setDefectType(selectedPipe.defaultDefect);
-    setCorrosionPct(selectedPipe.ageYears > 50 ? 68 : selectedPipe.ageYears > 30 ? 45 : 15);
+    setCorrosionPct(selectedPipe.ageYears > 50 ? 68 : selectedPipe.ageYears > 30 ? 46 : 14);
   }, [selectedPipe]);
 
   // Web Audio acoustic synthesis for leak listening
   useEffect(() => {
     if (audioListening && defectType !== 'none') {
       try {
-        const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+        const AudioContextClass =
+          window.AudioContext || (window as WindowWithWebkitAudio).webkitAudioContext;
+        if (!AudioContextClass) return;
         const ctx = new AudioContextClass();
         audioCtxRef.current = ctx;
 
@@ -120,21 +129,21 @@ export default function DigitalTwinPage() {
         gainNode.connect(ctx.destination);
         whiteNoise.start();
 
-        audioSourceRef.current = { osc: whiteNoise as any, gain: gainNode };
+        audioSourceRef.current = { source: whiteNoise, gain: gainNode };
       } catch (e) {
         console.error('Audio initialization error:', e);
       }
-    } else {
-      if (audioCtxRef.current) {
-        audioCtxRef.current.close().catch(() => {});
-        audioCtxRef.current = null;
-      }
+    } else if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+      audioSourceRef.current = null;
     }
 
     return () => {
       if (audioCtxRef.current) {
         audioCtxRef.current.close().catch(() => {});
         audioCtxRef.current = null;
+        audioSourceRef.current = null;
       }
     };
   }, [audioListening, defectType, pressure]);
@@ -146,27 +155,25 @@ export default function DigitalTwinPage() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let animId: number;
+    let animId = 0;
     let tick = 0;
 
-    // Particle flow system inside the pipe lumen
     interface FlowParticle {
       x: number;
-      yRatio: number; // 0 (top wall) to 1 (bottom wall)
+      yRatio: number;
       size: number;
       opacity: number;
       speedMult: number;
     }
 
     const particles: FlowParticle[] = Array.from({ length: 90 }, () => ({
-      x: Math.random() * 800,
+      x: Math.random() * 820,
       yRatio: Math.random(),
       size: Math.random() * 2.5 + 1.2,
       opacity: Math.random() * 0.6 + 0.3,
       speedMult: Math.random() * 0.4 + 0.8,
     }));
 
-    // Spray particles if leak exists
     interface SprayParticle {
       x: number;
       y: number;
@@ -184,7 +191,6 @@ export default function DigitalTwinPage() {
       const w = canvas.width;
       const h = canvas.height;
 
-      // Pipe geometry in canvas coordinates
       const pipeTop = h * 0.3;
       const pipeBottom = h * 0.7;
       const pipeHeight = pipeBottom - pipeTop;
@@ -209,15 +215,15 @@ export default function DigitalTwinPage() {
         ctx.stroke();
       }
 
-      // --- 1. Pipe Outer Wall (Metallic / Cement casing) ---
-      const outerWallColor =
-        selectedPipe.material.includes('Asbestos')
-          ? '#5a6d7c'
-          : selectedPipe.material.includes('Ductile')
-          ? '#2c4b63'
-          : '#3d4f5d';
+      // --- 1. Pipe Outer Wall (Metallic / Masonry / Cement casing) ---
+      const outerWallColor = selectedPipe.material.includes('Asbestos')
+        ? '#5a6d7c'
+        : selectedPipe.material.includes('Mild Steel')
+        ? '#265370'
+        : selectedPipe.material.includes('Masonry')
+        ? '#544a44'
+        : '#3d4f5d';
 
-      // Top Wall
       const topWallGrad = ctx.createLinearGradient(0, pipeTop - wallThickness, 0, pipeTop);
       topWallGrad.addColorStop(0, '#101e2c');
       topWallGrad.addColorStop(0.5, outerWallColor);
@@ -225,7 +231,6 @@ export default function DigitalTwinPage() {
       ctx.fillStyle = topWallGrad;
       ctx.fillRect(0, pipeTop - wallThickness, w, wallThickness);
 
-      // Bottom Wall
       const botWallGrad = ctx.createLinearGradient(0, pipeBottom, 0, pipeBottom + wallThickness);
       botWallGrad.addColorStop(0, '#0b1622');
       botWallGrad.addColorStop(0.5, outerWallColor);
@@ -236,8 +241,12 @@ export default function DigitalTwinPage() {
       // --- 2. Corrosion / Tuberculation internal crust ---
       const corrosionHeight = (corrosionPct / 100) * 9;
       if (corrosionHeight > 0) {
-        ctx.fillStyle = selectedPipe.material.includes('Asbestos') ? '#7d7053' : '#7a3e21';
-        // Top encrustation
+        ctx.fillStyle = selectedPipe.material.includes('Asbestos')
+          ? '#7d7053'
+          : selectedPipe.material.includes('Mild Steel')
+          ? '#4b5b6b'
+          : '#7a3e21';
+
         ctx.beginPath();
         ctx.moveTo(0, pipeTop);
         for (let x = 0; x <= w; x += 15) {
@@ -248,7 +257,6 @@ export default function DigitalTwinPage() {
         ctx.closePath();
         ctx.fill();
 
-        // Bottom encrustation
         ctx.beginPath();
         ctx.moveTo(0, pipeBottom);
         for (let x = 0; x <= w; x += 15) {
@@ -268,11 +276,10 @@ export default function DigitalTwinPage() {
       ctx.fillStyle = waterGrad;
       ctx.fillRect(0, pipeTop, w, pipeHeight);
 
-      // Fluid streamline velocity vectors (Parabolic flow profile)
+      // Fluid streamline velocity vectors (Parabolic Poiseuille profile)
       ctx.lineWidth = 1.2;
       for (let r = 0.15; r <= 0.85; r += 0.18) {
         const streamY = pipeTop + pipeHeight * r;
-        // Hagen-Poiseuille parabolic profile: faster in center (r=0.5)
         const centerFactor = 1 - 4 * Math.pow(r - 0.5, 2);
         const streamSpeed = flowVelocity * 1.8 * centerFactor;
 
@@ -301,12 +308,11 @@ export default function DigitalTwinPage() {
         ctx.fill();
       });
 
-      // --- 5. Defect & Leakage Physics (if defect active) ---
+      // --- 5. Defect & Leakage Physics ---
       if (defectType !== 'none') {
         const defectX = w * 0.52;
-        const defectY = pipeTop; // top wall rupture
+        const defectY = pipeTop;
 
-        // Defect hole graphic
         ctx.fillStyle = '#ff1744';
         ctx.shadowColor = '#ff1744';
         ctx.shadowBlur = 12;
@@ -324,7 +330,6 @@ export default function DigitalTwinPage() {
         }
         ctx.shadowBlur = 0;
 
-        // Acoustic Radiation Concentric Waves (Piezo Sensor Visualization)
         const waveCount = 4;
         for (let i = 0; i < waveCount; i++) {
           const waveRadius = ((tick * 1.8 + (i * 120) / waveCount) % 110) + 10;
@@ -336,7 +341,6 @@ export default function DigitalTwinPage() {
           ctx.stroke();
         }
 
-        // High-pressure escaping water jet spray
         const sprayIntensity = pressure * 1.4;
         for (let s = 0; s < 4; s++) {
           sprayParticles.push({
@@ -350,12 +354,11 @@ export default function DigitalTwinPage() {
         }
       }
 
-      // Update and draw spray particles
       for (let i = sprayParticles.length - 1; i >= 0; i--) {
         const sp = sprayParticles[i];
         sp.x += sp.vx;
         sp.y += sp.vy;
-        sp.vy += 0.18; // gravity pull
+        sp.vy += 0.18;
         sp.life++;
 
         const progress = sp.life / sp.maxLife;
@@ -374,14 +377,12 @@ export default function DigitalTwinPage() {
       // --- 6. Non-Destructive Testing (NDT) Measurement Overlay HUD ---
       ctx.strokeStyle = 'rgba(0, 212, 255, 0.4)';
       ctx.setLineDash([4, 4]);
-      // Centerline
       ctx.beginPath();
       ctx.moveTo(10, h * 0.5);
       ctx.lineTo(w - 10, h * 0.5);
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Flow direction arrow
       ctx.fillStyle = '#00ff88';
       ctx.beginPath();
       ctx.moveTo(w - 30, h * 0.5);
@@ -390,12 +391,16 @@ export default function DigitalTwinPage() {
       ctx.closePath();
       ctx.fill();
 
-      // HUD Text
       ctx.fillStyle = '#8bb8d4';
-      ctx.font = '10px Inter, monospace';
-      ctx.fillText(`Ø ${selectedPipe.diameterMm}mm • ${selectedPipe.material}`, 20, pipeTop - wallThickness - 10);
+      ctx.font = '11px Inter, monospace';
+      ctx.fillText(
+        `${selectedPipe.id} • Ø ${selectedPipe.diameterMm}mm • ${selectedPipe.material} • ${selectedPipe.zone}`,
+        20,
+        pipeTop - wallThickness - 10
+      );
       ctx.fillText(`PRESSURE: ${pressure.toFixed(2)} bar`, 20, pipeBottom + wallThickness + 22);
-      ctx.fillText(`VELOCITY: ${flowVelocity.toFixed(2)} m/s`, 180, pipeBottom + wallThickness + 22);
+      ctx.fillText(`VELOCITY: ${flowVelocity.toFixed(2)} m/s`, 190, pipeBottom + wallThickness + 22);
+      ctx.fillText(`AGE: ${selectedPipe.ageYears} YRS`, 360, pipeBottom + wallThickness + 22);
 
       animId = requestAnimationFrame(render);
     };
@@ -411,16 +416,13 @@ export default function DigitalTwinPage() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let animId: number;
-    let tick = 0;
+    let animId = 0;
 
     const renderFFT = () => {
-      tick++;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const w = canvas.width;
       const h = canvas.height;
 
-      // Draw grid
       ctx.strokeStyle = 'rgba(0, 212, 255, 0.08)';
       ctx.lineWidth = 1;
       for (let x = 0; x < w; x += 30) {
@@ -439,18 +441,16 @@ export default function DigitalTwinPage() {
       const bars = 36;
       const barWidth = (w - 20) / bars;
       const leakActive = defectType !== 'none';
-      const peakBin = 14; // ~320Hz peak
+      const peakBin = 14;
 
       for (let i = 0; i < bars; i++) {
         let barHeight = 0;
         if (leakActive) {
-          // Bell curve centered on peakBin
           const dist = Math.abs(i - peakBin);
           const bell = Math.exp(-Math.pow(dist / 3.8, 2));
           const noise = (Math.random() - 0.5) * 8;
           barHeight = (bell * (h * 0.78) + Math.random() * 12 + noise) * (pressure / 2.5);
         } else {
-          // Low ambient baseline noise
           barHeight = Math.random() * 14 + 4;
         }
 
@@ -478,10 +478,8 @@ export default function DigitalTwinPage() {
   // Hydraulic Calculations
   const areaSqM = Math.PI * Math.pow(selectedPipe.diameterMm / 2000, 2);
   const flowRateLps = flowVelocity * areaSqM * 1000;
-  // Reynolds number: Re = (rho * v * D) / mu  (water at 20C: rho=1000, mu=0.001 -> Re = v * D * 1e6)
   const reynoldsNumber = Math.round(flowVelocity * (selectedPipe.diameterMm / 1000) * 1e6);
-  // Estimated leak rate using Torricelli: Q = Cd * A * sqrt(2 * g * H)
-  const headM = pressure * 10.197; // 1 bar = 10.197 m head
+  const headM = pressure * 10.197;
   const defectAreaSqMm = defectType === 'none' ? 0 : defectType === 'pinhole' ? 12 : defectType === 'crack' ? 75 : 120;
   const leakRateLpm =
     defectType === 'none'
@@ -491,32 +489,37 @@ export default function DigitalTwinPage() {
   const residualThicknessMm = Math.max(2.1, selectedPipe.nominalThicknessMm * (1 - corrosionPct / 100));
 
   return (
-    <div className="p-6 min-h-screen" style={{ background: 'linear-gradient(135deg, #020b18, #031629)' }}>
+    <div className="p-6 md:p-8 min-h-screen" style={{ background: 'linear-gradient(135deg, #020b18, #031629)' }}>
       {/* Page Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 pb-4 border-b border-cyan-500/10 gap-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 pb-4 border-b border-cyan-500/15 gap-4">
         <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-black text-white tracking-tight">3D Pipe Digital Twin & Acoustic Inspector</h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-black text-white tracking-tight">
+              HMWSSB 3D Pipe Digital Twin &amp; Acoustic Inspector
+            </h1>
             <span
-              className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest"
+              className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5"
               style={{ background: 'rgba(0,212,255,0.15)', color: '#00d4ff', border: '1px solid rgba(0,212,255,0.3)' }}
             >
+              <Activity className="w-3 h-3" />
               SCADA HYDROPHYSICS ENGINE
             </span>
           </div>
-          <p className="text-xs text-blue-300/80 mt-1">
-            Real-time hydrodynamic flow cross-section, ultrasonic pipe wall degradation, and hydrophone acoustic FFT spectrum.
+          <p className="text-xs text-blue-300/80 mt-1.5">
+            Hyderabad transmission mains hydrodynamic cross-section, ultrasonic NDT wall degradation &amp; hydrophone acoustic FFT spectrum.
           </p>
         </div>
 
         {/* Audio Listening Stick Button */}
         <button
           onClick={() => setAudioListening(!audioListening)}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs transition-all ${
-            audioListening ? 'bg-rose-500 text-white animate-pulse' : 'bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/20'
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${
+            audioListening
+              ? 'bg-rose-500 text-white animate-pulse shadow-lg shadow-rose-500/30'
+              : 'bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/20'
           }`}
         >
-          <span>{audioListening ? '🔊' : '🎧'}</span>
+          {audioListening ? <Volume2 className="w-4 h-4" /> : <Headphones className="w-4 h-4" />}
           <span>{audioListening ? 'Mute Acoustic Hydrophone' : 'Listen via Acoustic Stick (Web Audio)'}</span>
         </button>
       </div>
@@ -527,38 +530,53 @@ export default function DigitalTwinPage() {
         <div className="col-span-12 lg:col-span-4 space-y-5">
           {/* Pipe Selection Card */}
           <div className="glass-card p-5">
-            <div className="text-xs font-bold text-cyan-400 tracking-wider mb-3">SELECT PHYSICAL PIPELINE ASSET</div>
-            <div className="space-y-2">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-bold text-cyan-400 tracking-wider uppercase">
+                Select Hyderabad Trunk Corridor
+              </span>
+              <span className="text-[10px] font-mono text-blue-400">4 CRITICAL MAINS</span>
+            </div>
+            <div className="space-y-2.5">
               {PIPE_OPTIONS.map((pipe) => {
                 const isSelected = selectedPipe.id === pipe.id;
                 return (
-                  <div
+                  <button
                     key={pipe.id}
+                    type="button"
                     onClick={() => setSelectedPipe(pipe)}
-                    className={`p-3 rounded-xl cursor-pointer transition-all border ${
+                    className={`w-full text-left p-3.5 rounded-xl cursor-pointer transition-all border ${
                       isSelected
-                        ? 'border-cyan-400 bg-cyan-950/40 shadow-lg shadow-cyan-500/10'
+                        ? 'border-cyan-400 bg-cyan-950/45 shadow-lg shadow-cyan-500/15'
                         : 'border-blue-900/40 bg-blue-950/20 hover:border-blue-700/60'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-bold text-white">{pipe.id}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-black font-mono text-white">{pipe.id}</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-950/80 text-cyan-300 border border-cyan-500/20">
+                          {pipe.zone}
+                        </span>
+                      </div>
                       <span
-                        className="text-[10px] font-bold px-2 py-0.5 rounded-md"
+                        className="text-[10px] font-bold px-2 py-0.5 rounded-md font-mono"
                         style={{
-                          background: pipe.ageYears > 50 ? 'rgba(255,51,102,0.15)' : 'rgba(0,255,136,0.15)',
-                          color: pipe.ageYears > 50 ? '#ff3366' : '#00ff88',
+                          background: pipe.ageYears > 45 ? 'rgba(255,51,102,0.15)' : 'rgba(0,255,136,0.15)',
+                          color: pipe.ageYears > 45 ? '#ff3366' : '#00ff88',
                         }}
                       >
-                        {pipe.ageYears} yrs old
+                        {pipe.ageYears} yrs
                       </span>
                     </div>
-                    <div className="text-xs text-blue-200 font-medium truncate">{pipe.name}</div>
-                    <div className="flex items-center justify-between text-[11px] text-blue-400/80 mt-2">
-                      <span>{pipe.material}</span>
-                      <span>Ø {pipe.diameterMm} mm</span>
+                    <div className="text-xs text-blue-100 font-semibold truncate" title={pipe.name}>
+                      {pipe.name}
                     </div>
-                  </div>
+                    <div className="flex items-center justify-between text-[11px] text-blue-400/85 mt-2">
+                      <span>{pipe.material}</span>
+                      <span className="font-mono">
+                        Ø {pipe.diameterMm} mm • {pipe.basePressureBar.toFixed(1)} bar
+                      </span>
+                    </div>
+                  </button>
                 );
               })}
             </div>
@@ -566,7 +584,9 @@ export default function DigitalTwinPage() {
 
           {/* Interactive Simulation Parameters */}
           <div className="glass-card p-5 space-y-4">
-            <div className="text-xs font-bold text-cyan-400 tracking-wider">HYDRAULIC & STRUCTURAL CONTROLS</div>
+            <div className="text-xs font-bold text-cyan-400 tracking-wider uppercase">
+              Hydraulic &amp; Structural Controls
+            </div>
 
             {/* Pressure Slider */}
             <div>
@@ -609,7 +629,7 @@ export default function DigitalTwinPage() {
             {/* Corrosion Slider */}
             <div>
               <div className="flex justify-between text-xs font-semibold mb-1">
-                <span className="text-blue-200">Internal Encrustation / Corrosion</span>
+                <span className="text-blue-200">Internal Encrustation / Tuberculation</span>
                 <span className="text-orange-400 font-mono">{corrosionPct}%</span>
               </div>
               <input
@@ -618,7 +638,7 @@ export default function DigitalTwinPage() {
                 max="80"
                 step="1"
                 value={corrosionPct}
-                onChange={(e) => setCorrosionPct(parseInt(e.target.value))}
+                onChange={(e) => setCorrosionPct(parseInt(e.target.value, 10))}
                 className="w-full accent-orange-400 h-1.5 bg-blue-950 rounded-lg cursor-pointer"
               />
             </div>
@@ -627,18 +647,23 @@ export default function DigitalTwinPage() {
             <div>
               <div className="text-xs font-semibold text-blue-200 mb-2">Simulate Structural Defect Orifice</div>
               <div className="grid grid-cols-2 gap-2">
-                {[
-                  { id: 'none', label: 'Intact (No Leak)' },
-                  { id: 'pinhole', label: 'Pinhole Orifice' },
-                  { id: 'crack', label: 'Longitudinal Crack' },
-                  { id: 'joint', label: 'Blown Bell Joint' },
-                ].map((d) => (
+                {(
+                  [
+                    { id: 'none', label: 'Intact (No Leak)' },
+                    { id: 'pinhole', label: 'Pinhole Orifice' },
+                    { id: 'crack', label: 'Longitudinal Crack' },
+                    { id: 'joint', label: 'Blown Bell Joint' },
+                  ] as const
+                ).map((d) => (
                   <button
                     key={d.id}
-                    onClick={() => setDefectType(d.id as any)}
-                    className={`py-2 px-2.5 rounded-lg text-[11px] font-bold text-center transition-all ${
+                    type="button"
+                    onClick={() => setDefectType(d.id)}
+                    className={`py-2 px-2.5 rounded-lg text-[11px] font-bold text-center transition-all cursor-pointer ${
                       defectType === d.id
-                        ? 'bg-rose-500/20 text-rose-300 border border-rose-500/50 shadow-sm'
+                        ? d.id === 'none'
+                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 shadow-sm'
+                          : 'bg-rose-500/20 text-rose-300 border border-rose-500/50 shadow-sm'
                         : 'bg-blue-950/40 text-blue-400 border border-blue-900/40 hover:bg-blue-900/30'
                     }`}
                   >
@@ -654,21 +679,33 @@ export default function DigitalTwinPage() {
         <div className="col-span-12 lg:col-span-8 space-y-5">
           {/* Canvas Box */}
           <div className="glass-card p-5 relative overflow-hidden">
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
               <div>
-                <h3 className="text-base font-bold text-white">Cross-Sectional Hydrodynamic Streamline Simulation</h3>
+                <h3 className="text-base font-bold text-white">
+                  Cross-Sectional Hydrodynamic Streamline Simulation
+                </h3>
                 <p className="text-xs text-blue-400 mt-0.5">
-                  Laminar boundary layer profile with parabolic Poiseuille distribution • Orifice escaping jet dynamics
+                  Parabolic Poiseuille flow profile • {selectedPipe.name} ({selectedPipe.zone})
                 </p>
               </div>
               <span
-                className={`px-3 py-1 rounded-full text-xs font-black uppercase ${
+                className={`px-3 py-1 rounded-full text-xs font-black uppercase flex items-center gap-1.5 w-fit ${
                   defectType === 'none'
                     ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
                     : 'bg-rose-500/20 text-rose-400 border border-rose-500/40 animate-pulse'
                 }`}
               >
-                {defectType === 'none' ? '● HYDRAULICALLY SEALED' : `⚠️ ACTIVE LEAK: ${defectType.toUpperCase()}`}
+                {defectType === 'none' ? (
+                  <>
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    HYDRAULICALLY SEALED
+                  </>
+                ) : (
+                  <>
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    ACTIVE LEAK: {defectType.toUpperCase()}
+                  </>
+                )}
               </span>
             </div>
 
@@ -676,16 +713,19 @@ export default function DigitalTwinPage() {
             <div className="relative rounded-2xl overflow-hidden border border-cyan-500/20 shadow-2xl bg-[#040d1a]">
               <canvas ref={canvasRef} width={820} height={340} className="w-full h-auto block" />
 
-              {/* Water droplet live overlay badge */}
               {defectType !== 'none' && (
                 <div
-                  className="absolute top-4 left-4 p-3 rounded-xl"
-                  style={{ background: 'rgba(2,11,24,0.85)', border: '1px solid rgba(255,51,102,0.4)' }}
+                  className="absolute top-4 left-4 p-3 rounded-xl backdrop-blur-md"
+                  style={{ background: 'rgba(2,11,24,0.88)', border: '1px solid rgba(255,51,102,0.45)' }}
                 >
-                  <div className="text-[10px] text-rose-400 font-bold uppercase">Measured Leakage Orifice</div>
-                  <div className="text-xl font-black text-white mt-0.5">{leakRateLpm} <span className="text-xs text-rose-400">L/min</span></div>
-                  <div className="text-[10px] text-blue-300 mt-1">
-                    {(leakRateLpm * 60 * 24 / 1000).toFixed(1)} KL/day Loss Exposure
+                  <div className="text-[10px] text-rose-400 font-bold uppercase tracking-wider">
+                    Measured Leakage Orifice
+                  </div>
+                  <div className="text-xl font-black font-mono text-white mt-0.5">
+                    {leakRateLpm} <span className="text-xs font-sans text-rose-400">L/min</span>
+                  </div>
+                  <div className="text-[10px] text-blue-300 mt-1 font-mono">
+                    {((leakRateLpm * 60 * 24) / 1000).toFixed(1)} KL/day Loss Exposure
                   </div>
                 </div>
               )}
@@ -695,51 +735,63 @@ export default function DigitalTwinPage() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4">
               <div className="p-3 rounded-xl bg-blue-950/30 border border-blue-900/40 text-center">
                 <div className="text-[10px] text-blue-400 uppercase font-semibold">Bulk Flow Rate</div>
-                <div className="text-lg font-black text-cyan-400 mt-0.5">{flowRateLps.toFixed(1)} <span className="text-xs">L/s</span></div>
+                <div className="text-lg font-black font-mono text-cyan-400 mt-0.5">
+                  {flowRateLps.toFixed(1)} <span className="text-xs font-sans">L/s</span>
+                </div>
+                <div className="text-[9px] text-blue-400/75 font-mono">
+                  {((flowRateLps * 86400) / 1e6).toFixed(1)} MLD Throughput
+                </div>
               </div>
 
               <div className="p-3 rounded-xl bg-blue-950/30 border border-blue-900/40 text-center">
                 <div className="text-[10px] text-blue-400 uppercase font-semibold">Reynolds Number (Re)</div>
-                <div className="text-lg font-black text-emerald-400 mt-0.5">{reynoldsNumber.toLocaleString()}</div>
+                <div className="text-lg font-black font-mono text-emerald-400 mt-0.5">
+                  {reynoldsNumber.toLocaleString()}
+                </div>
                 <div className="text-[9px] text-emerald-500/80">Turbulent Regime</div>
               </div>
 
               <div className="p-3 rounded-xl bg-blue-950/30 border border-blue-900/40 text-center">
                 <div className="text-[10px] text-blue-400 uppercase font-semibold">Ultrasonic Wall NDT</div>
                 <div
-                  className="text-lg font-black mt-0.5"
-                  style={{ color: residualThicknessMm < 7 ? '#ff3366' : '#ffd700' }}
+                  className="text-lg font-black font-mono mt-0.5"
+                  style={{ color: residualThicknessMm < 8 ? '#ff3366' : '#ffd700' }}
                 >
-                  {residualThicknessMm.toFixed(1)} <span className="text-xs">mm</span>
+                  {residualThicknessMm.toFixed(1)} <span className="text-xs font-sans">mm</span>
                 </div>
-                <div className="text-[9px] text-blue-400">Orig: {selectedPipe.nominalThicknessMm}mm</div>
+                <div className="text-[9px] text-blue-400 font-mono">Orig: {selectedPipe.nominalThicknessMm} mm</div>
               </div>
 
               <div className="p-3 rounded-xl bg-blue-950/30 border border-blue-900/40 text-center">
                 <div className="text-[10px] text-blue-400 uppercase font-semibold">Hydrophone Energy</div>
                 <div
-                  className="text-lg font-black mt-0.5"
+                  className="text-lg font-black font-mono mt-0.5"
                   style={{ color: defectType === 'none' ? '#00ff88' : '#ff3366' }}
                 >
                   {defectType === 'none' ? '14 dBμV' : '68 dBμV'}
                 </div>
-                <div className="text-[9px] text-blue-400">{defectType === 'none' ? 'Normal Quiet' : 'Peak Acoustic Rush'}</div>
+                <div className="text-[9px] text-blue-400">
+                  {defectType === 'none' ? 'Normal Quiet' : 'Peak Acoustic Rush'}
+                </div>
               </div>
             </div>
           </div>
 
           {/* Acoustic FFT Frequency Spectrum Analyzer */}
           <div className="glass-card p-5">
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
               <div>
-                <h4 className="text-sm font-bold text-white">Piezoelectric Acoustic Spectral FFT Analyzer (10 Hz – 2000 Hz)</h4>
+                <h4 className="text-sm font-bold text-white flex items-center gap-2">
+                  <Radio className="w-4 h-4 text-cyan-400" />
+                  Piezoelectric Acoustic Spectral FFT Analyzer (10 Hz – 2000 Hz)
+                </h4>
                 <p className="text-xs text-blue-400 mt-0.5">
-                  Narrowband leak acoustic fingerprinting — identifies underground bursts through soil attenuation.
+                  Narrowband leak acoustic fingerprinting — isolates Hyderabad underground trunk bursts through soil attenuation.
                 </p>
               </div>
               <div className="flex items-center gap-2 text-xs font-mono text-cyan-300">
                 <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-                <span>Peak: {defectType === 'none' ? 'None (Ambient)' : '340 Hz (P-Wave Resonance)'}</span>
+                <span>Peak: {defectType === 'none' ? 'None (Ambient)' : `${Math.round(320 + pressure * 20)} Hz (P-Wave)`}</span>
               </div>
             </div>
 
@@ -747,10 +799,10 @@ export default function DigitalTwinPage() {
               <canvas ref={fftCanvasRef} width={820} height={120} className="w-full h-auto block" />
             </div>
 
-            <div className="flex justify-between text-[10px] font-mono text-blue-400/60 mt-2 px-2">
+            <div className="flex justify-between text-[10px] font-mono text-blue-400/70 mt-2 px-2">
               <span>50 Hz (Mains Hum)</span>
               <span>250 Hz</span>
-              <span className="text-rose-400 font-bold">320-450 Hz (Pipe Leak Peak)</span>
+              <span className="text-rose-400 font-bold">320–450 Hz (Pipe Leak Peak)</span>
               <span>1000 Hz</span>
               <span>2000 Hz (Cavitation)</span>
             </div>
